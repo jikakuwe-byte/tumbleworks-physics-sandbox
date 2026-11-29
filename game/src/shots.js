@@ -7,7 +7,7 @@
 import { FIELD, STEP } from './config.js';
 import { createRandom } from './random.js';
 import { addBody, makeConstraint, stepWorld } from './physics.js';
-import { makeBouncyBall, makeCrate, makeHeavyBall, makeMarble, makePlank, makeSteelBall, makeWheel } from './shapes.js';
+import { makeBomb, makeBouncyBall, makeCrate, makeHeavyBall, makeMarble, makePlank, makeSteelBall, makeWheel } from './shapes.js';
 import { challengeProgress, stageMode } from './challenges.js';
 
 function runSteps(game, seconds) {
@@ -29,37 +29,53 @@ function stageStart(game, rng) {
   return { titleScreen: true, banner: null };
 }
 
+/** Give every particle of a body the same velocity, in px per second. */
+function setVelocity(body, vx, vy) {
+  for (const p of body.particles) {
+    p.px = p.x - vx * STEP;
+    p.py = p.y - vy * STEP;
+  }
+}
+
 function stagePlay(game, rng) {
-  // A crate tower, then wrecking balls dropped on it: mid-collapse.
+  // A tall crate tower with a lean, caught mid-collapse: one wrecking
+  // ball slams into its upper third from the left, a second drops
+  // straight onto the cap crate, and a short-fused bomb at the base
+  // blows the bottom out at the same moment — so the frame holds the
+  // tower coming apart, crates knocked loose and airborne, nothing
+  // settled yet.
   stageMode(game.world, 'free', rng);
   game.clearBodies();
   const baseY = FIELD.groundY;
-  for (let row = 0; row < 4; row += 1) {
+  for (let row = 0; row < 5; row += 1) {
     for (let col = 0; col < 2; col += 1) {
-      addBody(game.world, makeCrate(600 + col * 84, baseY - 28 - row * 70, 56, (rng() - 0.5) * 0.04));
+      addBody(game.world, makeCrate(600 + col * 84 + row * 4, baseY - 28 - row * 70, 56, (rng() - 0.5) * 0.04));
     }
   }
-  addBody(game.world, makeCrate(642, baseY - 28 - 4 * 70 - 14, 56, 0.05));
-  addBody(game.world, makeHeavyBall(600, 300));
-  addBody(game.world, makeHeavyBall(680, 260));
-  addBody(game.world, makeSteelBall(540, 220));
-  runSteps(game, 1.6);
+  addBody(game.world, makeCrate(642 + 5 * 4, baseY - 28 - 5 * 70 - 14, 56, 0.05));
+  const smasher = makeHeavyBall(420, 380);
+  addBody(game.world, smasher);
+  setVelocity(smasher, 980, 0);
+  addBody(game.world, makeHeavyBall(668, 20));
+  addBody(game.world, makeBomb(588, 644, 0.5));
+  addBody(game.world, makeSteelBall(430, 545));
+  runSteps(game, 0.6);
   return { titleScreen: false, banner: null };
 }
 
 function stageBuild(game, rng) {
-  // A contraption coming apart down the ramp, caught mid-tumble: two
-  // wheels, a plank chassis and a crate, all loose — no joints for the
-  // engine to hold — rolling, sliding and flying off the ramp's end
-  // together. The wheels outrun the rest, so the frame catches the
-  // moment before they separate.
+  // A little cart — two wheels, a plank chassis, a crate riding on
+  // top — caught mid-roll across the workshop floor. Every part gets
+  // the same starting speed, so the frame holds one vehicle rolling
+  // together instead of loose parts scattered off the ramp.
   stageMode(game.world, 'free', rng);
   game.clearBodies();
-  addBody(game.world, makeWheel(420, 536));
-  addBody(game.world, makeWheel(500, 536));
-  addBody(game.world, makePlank(460, 496, 130, 0));
-  addBody(game.world, makeCrate(460, 452, 52, 0.04));
-  runSteps(game, 0.55);
+  const cart = [makeWheel(520, 638), makeWheel(628, 638), makePlank(574, 605, 170, 0), makeCrate(574, 572, 52, 0)];
+  for (const body of cart) {
+    addBody(game.world, body);
+    setVelocity(body, 140, 0);
+  }
+  runSteps(game, 0.2);
   return { titleScreen: false, banner: null };
 }
 
